@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CIVITAS: RUINES</title>
+<style>
+:root{
+  --ink:#24180e; --ink2:#2e2012;
+  --paper1:#ead9b4; --paper2:#d9c190;
+  --shadow:rgba(0,0,0,.35);
+  --btn:#2b1f12; --btn2:#3a2a18; --btnText:#f4e7c8;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; display:flex; justify-content:center; align-items:center;
+  background:#0b0b0b; color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+}
+.parchment{
+  width:min(980px,92vw); min-height:min(760px,92vh);
+  border-radius:18px; padding:18px;
+  background:
+    radial-gradient(1200px 700px at 30% 20%, rgba(255,255,255,.35), transparent 55%),
+    radial-gradient(900px 600px at 70% 75%, rgba(255,255,255,.18), transparent 60%),
+    linear-gradient(135deg,var(--paper1),var(--paper2));
+  box-shadow:0 22px 60px var(--shadow);
+  position:relative; overflow:hidden;
+}
+.parchment::before{
+  content:""; position:absolute; inset:-30px; pointer-events:none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0 1px, transparent 1px 5px),
+    radial-gradient(circle at 20% 30%, rgba(0,0,0,.06), transparent 45%),
+    radial-gradient(circle at 70% 60%, rgba(0,0,0,.05), transparent 50%);
+  mix-blend-mode:multiply; opacity:.55;
+}
+.content{ position:relative; z-index:2; padding:18px; }
+.center{ text-align:center; }
+.title{
+  font-family:"Snell Roundhand","Zapfino","Bradley Hand","Segoe Script","Apple Chancery",cursive;
+  font-size:clamp(46px,7vw,74px); color:var(--ink2); margin:0;
+}
+.subtitle{
+  margin-top:-6px; letter-spacing:.08em; text-transform:uppercase;
+  font-size:clamp(14px,2.6vw,18px); color:rgba(46,32,18,.75);
+}
+.tagline{ margin:14px 0 10px; color:rgba(46,32,18,.78); font-size:clamp(14px,2.8vw,18px); }
+.btncol{ width:min(560px,92%); margin:14px auto 0; display:flex; flex-direction:column; gap:12px; }
+.btn{
+  width:100%; padding:14px; border:none; border-radius:14px; cursor:pointer;
+  background:linear-gradient(180deg,var(--btn2),var(--btn)); color:var(--btnText);
+  font-size:16px; box-shadow:0 10px 20px rgba(0,0,0,.18);
+}
+.btn:active{ transform:translateY(1px); }
+.card{
+  background:rgba(255,255,255,.35);
+  border:1px solid rgba(46,32,18,.12);
+  border-radius:14px; padding:14px;
+  box-shadow:0 10px 22px rgba(0,0,0,.08);
+}
+.h2{
+  margin:0 0 10px; font-size:18px; letter-spacing:.06em; text-transform:uppercase;
+  color:rgba(46,32,18,.85);
+}
+label{ display:block; margin:10px 0 6px; font-size:13px; color:rgba(46,32,18,.75); }
+select,input,textarea{
+  width:100%; padding:12px; border-radius:12px; border:1px solid rgba(46,32,18,.18);
+  background:rgba(255,255,255,.5); color:var(--ink2); font-size:15px; outline:none;
+}
+textarea{ min-height:86px; resize:vertical; }
+.actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.btn2{
+  flex:1; min-width:160px; padding:12px; border:none; border-radius:12px; cursor:pointer;
+  background:rgba(46,32,18,.85); color:var(--btnText);
+}
+.btn3{
+  flex:1; min-width:160px; padding:12px; border-radius:12px; cursor:pointer;
+  border:1px solid rgba(46,32,18,.25); background:rgba(255,255,255,.35); color:var(--ink2);
+}
+.hr{ height:1px; background:rgba(46,32,18,.18); margin:12px 0; }
+.small{ font-size:12px; color:rgba(46,32,18,.7); }
+.kpi{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:8px 0 0; }
+.pill{
+  padding:8px 10px; border-radius:999px; background:rgba(255,255,255,.38);
+  border:1px solid rgba(46,32,18,.12); font-size:13px; color:rgba(46,32,18,.86);
+}
+.listItem{
+  padding:12px; border-radius:12px; border:1px solid rgba(46,32,18,.14);
+  background:rgba(255,255,255,.38); margin-bottom:10px;
+}
+.listTitle{ font-weight:700; margin:0 0 6px; color:rgba(46,32,18,.92); }
+.listMeta{ margin:0 0 10px; font-size:13px; color:rgba(46,32,18,.72); }
+</style>
+</head>
+
+<body>
+<div class="parchment">
+  <div class="content" id="root"></div>
+</div>
+
+<script>
+(function(){
+  const root = document.getElementById("root");
+  const KEY = "civitas_ruines_archives_v1";
+
+  const Epochs = ["Préhistoire","Antiquité","Moyen Âge","Révolution industrielle","Époque contemporaine","Futur / alternatif"];
+  const Worlds = ["Terre réaliste","Terre alternative","Monde fictif"];
+  const Govs = ["Clan / tribu","Fédération","Royaume","République","Empire","Libre (narratif)"];
+  const Diffs = ["CIVITAS (standard)","CIVITAS (dur)","CIVITAS (impitoyable)"];
+
+  function nowTs(){ return Date.now(); }
+  function uid(){ return Math.random().toString(16).slice(2) + "-" + Date.now().toString(16); }
+
+  function loadArchives(){
+    try{ const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : []; }
+    catch(e){ return []; }
+  }
+  function saveArchives(list){
+    try{ localStorage.setItem(KEY, JSON.stringify(list)); }catch(e){}
+  }
+  function getArchive(id){
+    return loadArchives().find(a => a.id === id) || null;
+  }
+  function upsertArchive(archive){
+    const list = loadArchives();
+    const idx = list.findIndex(a => a.id === archive.id);
+    if(idx >= 0) list[idx] = archive; else list.unshift(archive);
+    saveArchives(list);
+  }
+  function removeArchive(id){
+    const list = loadArchives().filter(a => a.id !== id);
+    saveArchives(list);
+  }
+
+  // --- Utils ---
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+  function randInt(a,b){ return Math.floor(a + Math.random()*(b-a+1)); }
+
+  // “aléatoire total” : on utilise des niveaux plutôt que des gros chiffres
+  const Levels = ["Critique","Faible","Moyen","Fort","Très fort"];
+  function rollLevel(){ return Levels[randInt(0, Levels.length-1)]; }
+
+  // --- Narration (V1) ---
+  function birthChronicle(a){
+    const lines = [];
+    lines.push(`Ainsi naquit la civilisation de **${a.title}**.`);
+    lines.push(pick([
+      "Ses fondations furent posées dans un contexte incertain.",
+      "Elle prit forme sans certitude sur ce que le temps exigerait.",
+      "Elle s’éleva dans un monde qui ne promettait rien."
+    ]));
+    lines.push(pick([
+      "Les ressources semblaient suffisantes, sans être abondantes.",
+      "Rien n’indiquait encore la prospérité — ni la ruine.",
+      "L’équilibre tenait, mais tenait à peu de chose."
+    ]));
+    if(a.player.opportunities.length === 0){
+      lines.push("Aucune opportunité évidente ne se présenta d’emblée.");
+    }else{
+      lines.push(`Une opportunité se distinguait : ${a.player.opportunities[0]}.`);
+    }
+    lines.push("Au-delà de ses terres, d’autres puissances existaient déjà.");
+    lines.push("Et le temps, lui, n’attend jamais.");
+    return lines;
+  }
+
+  function formatReport(epoch, subject, bodyLines, fromLine){
+    // Tour 1: un seul rapport, court, partiel
+    if(epoch === "Préhistoire"){
+      return [
+        "Témoignage retranscrit :",
+        ...bodyLines
+      ];
+    }
+    if(epoch === "Antiquité"){
+      return [
+        "Tablette du scribe :",
+        ...bodyLines,
+        "— Fin de transcription"
+      ];
+    }
+    if(epoch === "Moyen Âge"){
+      return [
+        "Lettre scellée :",
+        "À mon seigneur,",
+        ...bodyLines,
+        fromLine ? `— ${fromLine}` : "— Votre humble serviteur"
+      ];
+    }
+    if(epoch === "Révolution industrielle"){
+      return [
+        "Note interne :",
+        ...bodyLines
+      ];
+    }
+    if(epoch === "Époque contemporaine"){
+      return [
+        `Objet : ${subject}`,
+        `De : ${fromLine || "Service intérieur"}`,
+        "",
+        ...bodyLines
+      ];
+    }
+    // Futur
+    return [
+      "Synthèse système :",
+      ...bodyLines
+    ];
+  }
+
+  // --- World generation (V1 placeholder) ---
+  function generateEntities(epoch, diff){
+    const n = randInt(3,6);
+    const profiles = ["Expansionniste","Marchand","Isolé","Instable","Militaire","Spirituel","Déclinant","Opportuniste"];
+    const entities = [];
+    for(let i=0;i<n;i++){
+      entities.push({
+        name: pick(["Aster","Valcor","Nerith","Kars","Thalass","Odrin","Merova","Sarn","Cendreval","Lysia"]) + " " + pick(["Clan","Cité","Royaume","Ligue","Tribu","Commune"]),
+        profile: pick(profiles),
+        strength: pick(["Faible","Moyen","Fort","Très fort"]),
+        stanceToYou: pick(["Neutre","Méfiant","Curieux","Hostile","Prudent"]),
+      });
+    }
+    return entities;
+  }
+
+  function rollTensions(){
+    const pool = [
+      "Faim latente","Factions internes","Crise de légitimité",
+      "Maladies rampantes","Routes dangereuses","Dépendance commerciale",
+      "Voisin menaçant","Ressource critique rare"
+    ];
+    const count = randInt(1,4);
+    const chosen = [];
+    while(chosen.length < count){
+      const t = pick(pool);
+      if(!chosen.includes(t)) chosen.push(t);
+    }
+    return chosen;
+  }
+  function rollOpportunities(){
+    const pool = [
+      "une vallée fertile","un accès au littoral","un minerai rare",
+      "une route commerciale ancienne","des terres de chasse abondantes",
+      "un voisin prêt à négocier","un savoir à portée de main"
+    ];
+    const count = randInt(0,2);
+    const chosen = [];
+    while(chosen.length < count){
+      const o = pick(pool);
+      if(!chosen.includes(o)) chosen.push(o);
+    }
+    return chosen;
+  }
+
+  function rollStats(){
+    // V1 : niveaux textuels
+    return {
+      population: rollLevel(),
+      food: rollLevel(),
+      materials: rollLevel(),
+      stability: rollLevel(),
+      legitimacy: rollLevel(),
+      knowledge: rollLevel(),
+      defense: rollLevel(),
+      influence: rollLevel(),
+      health: rollLevel()
+    };
+  }
+
+  function createArchive(setup){
+    const a = {
+      id: uid(),
+      createdAt: nowTs(),
+      title: setup.title,
+      epoch: setup.epoch,
+      world: setup.world,
+      government: setup.government,
+      difficulty: setup.difficulty,
+      turn: 1,
+      phase: "FOUNDATION",
+      player: {
+        stats: rollStats(),
+        hiddenTensions: rollTensions(),
+        opportunities: rollOpportunities(),
+        reputation: { tags: [] }
+      },
+      worldState: {
+        entities: generateEntities(setup.epoch, setup.difficulty)
+      },
+      chronicle: [],
+      reports: [],
+      lastActions: []
+    };
+
+    a.chronicle.push({ turn: 1, lines: birthChronicle(a) });
+
+    const reportBody = [
+      pick([
+        "La situation paraît stable… pour l’heure.",
+        "Rien d’immédiat n’annonce le danger, mais l’inconnu demeure.",
+        "Les structures tiennent, sans que l’on sache ce qui viendra."
+      ]),
+      "Le peuple observe et attend les premières décisions.",
+      "Des rumeurs lointaines circulent, sans certitude."
+    ];
+    const rep = formatReport(
+      a.epoch,
+      "Situation initiale",
+      reportBody,
+      pick(["Garde","Conseil","Scribe","Capitaine","Archiviste"])
+    );
+    a.reports.push({ turn: 1, title: "Rapport (Tour 1)", lines: rep });
+
+    return a;
+  }
+
+  // --- Actions ---
+  const ActionPool = [
+    { id:"food", title:"Consolider les réserves", desc:"Stabiliser la nourriture et limiter la fragilité des stocks." },
+    { id:"guard", title:"Renforcer la sécurité", desc:"Organiser une garde, patrouilles, et dissuasion minimale." },
+    { id:"council", title:"Rassembler le conseil", desc:"Écouter les plaintes, éviter les fractures précoces." },
+    { id:"scout", title:"Envoyer des éclaireurs", desc:"Observer les alentours, repérer les menaces et opportunités." },
+    { id:"infrastructure", title:"Premières infrastructures", desc:"Eau, chemins, entrepôts : poser des bases utiles." },
+    { id:"diplomacy", title:"Contact prudent", desc:"Sonder un voisin sans s’exposer, préparer un futur échange." },
+    { id:"rest", title:"Repos et cohésion", desc:"Réduire l’usure, renforcer les liens et la stabilité." },
+    { id:"ritual", title:"Rite fondateur", desc:"Légitimité symbolique : unir, donner un sens au pouvoir." },
+  ];
+
+  function generateActions(archive){
+    const count = randInt(3,6);
+    const out = [];
+    while(out.length < count){
+      const a = pick(ActionPool);
+      if(out.some(x=>x.id===a.id)) continue;
+      // éviter répétition immédiate
+      if(archive.lastActions.includes(a.id)) continue;
+      out.push(a);
+    }
+    return out;
+  }
+
+  function rollOutcome(isCustom, difficulty){
+    // un peu plus risqué pour custom, mais “moins dangereux” comme demandé
+    const baseFail = difficulty.includes("impitoyable") ? 0.28 : (difficulty.includes("dur") ? 0.20 : 0.14);
+    const extra = isCustom ? 0.08 : 0.00;
+    const pFail = Math.min(0.55, baseFail + extra);
+
+    const r = Math.random();
+    if(r < pFail) return "ÉCHEC";
+    if(r < pFail + 0.18) return "RÉUSSITE PARTIELLE";
+    return "RÉUSSITE";
+  }
+
+  function applyAction(archive, chosen){
+    const isCustom = chosen.kind === "CUSTOM";
+    const outcome = rollOutcome(isCustom, archive.difficulty);
+
+    // V1 : on écrit surtout la narration; stats en niveaux seront raffinées en D
+    const outcomeLine = isCustom
+      ? (outcome === "RÉUSSITE" ? "Contre toute attente, le pari porta ses fruits."
+        : outcome === "RÉUSSITE PARTIELLE" ? "Le pari réussit, mais laissa des traces."
+        : "Le pari échoua, sans toutefois briser l’ensemble.")
+      : (outcome === "RÉUSSITE" ? "Une décision mesurée porta ses fruits."
+        : outcome === "RÉUSSITE PARTIELLE" ? "La décision produisit un effet limité."
+        : "La décision fut contestée et mal appliquée.");
+
+    // Chronicle entry
+    const lines = [];
+    lines.push(`Tour ${archive.turn} — ${chosen.title || "Décision"}.`);
+    if(isCustom) lines.push(`Action libre : ${chosen.text}`);
+    lines.push(outcomeLine);
+
+    // Tour progression
+    archive.lastActions = [chosen.id || "CUSTOM_"+archive.turn].slice(0,2);
+    archive.turn += 1;
+    if(archive.turn === 6) archive.phase = "NORMAL";
+
+    archive.chronicle.push({ turn: archive.turn, lines });
+    // Tour 2+: (on enrichira en C/D)
+    archive.reports.push({
+      turn: archive.turn,
+      title: `Rapport (Tour ${archive.turn})`,
+      lines: formatReport(archive.epoch, "Synthèse", [
+        pick([
+          "Des signaux faibles apparaissent, sans être encore clairs.",
+          "La stabilité est testée par des détails que l’on néglige trop souvent.",
+          "Le monde extérieur bouge, même quand on ne le voit pas."
+        ])
+      ], pick(["Garde","Conseil","Scribe","Capitaine","Archiviste"]))
+    });
+
+    return archive;
+  }
+
+  // --- UI views ---
+  let current = { state:"HOME", currentId:null, setup:{} };
+
+  function homeView(){
+    root.innerHTML = `
+      <div class="center">
+        <h1 class="title">CIVITAS: RUINES</h1>
+        <div class="subtitle">Chroniques de civilisations</div>
+        <div class="tagline">Chaque civilisation croit être éternelle.</div>
+      </div>
+      <div class="btncol">
+        <button class="btn" id="newBtn">Nouvelle civilisation</button>
+        <button class="btn" id="archBtn">Archives</button>
+      </div>
+      <div class="small center" style="margin-top:14px;">
+        (Nouvelle civilisation crée une partie. Archives permet de reprendre.)
+      </div>
+    `;
+    document.getElementById("newBtn").onclick = () => setupView();
+    document.getElementById("archBtn").onclick = () => archivesView();
+  }
+
+  function setupView(){
+    current.state = "NEW_SETUP";
+    root.innerHTML = `
+      <div class="card">
+        <div class="h2">Nouvelle civilisation</div>
+
+        <label>Époque</label>
+        <select id="epoch">${Epochs.map(e=>`<option>${e}</option>`).join("")}</select>
+
+        <label>Monde</label>
+        <select id="world">${Worlds.map(w=>`<option>${w}</option>`).join("")}</select>
+
+        <label>Organisation initiale</label>
+        <select id="gov">${Govs.map(g=>`<option>${g}</option>`).join("")}</select>
+
+        <label>Difficulté</label>
+        <select id="diff">${Diffs.map((d,i)=>`<option ${i===2?"selected":""}>${d}</option>`).join("")}</select>
+
+        <label>Nom (mixte)</label>
+        <input id="name" type="text" placeholder="Ex : Thalassia, Clan d’Axella..." maxlength="40"/>
+
+        <div class="actions">
+          <button class="btn2" id="create">Fonder la civilisation</button>
+          <button class="btn3" id="back">Retour</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("back").onclick = homeView;
+    document.getElementById("create").onclick = () => {
+      const title = (document.getElementById("name").value || "").trim();
+      if(!title){
+        alert("Donne un nom à la civilisation.");
+        return;
+      }
+      const setup = {
+        epoch: document.getElementById("epoch").value,
+        world: document.getElementById("world").value,
+        government: document.getElementById("gov").value,
+        difficulty: document.getElementById("diff").value,
+        title
+      };
+      const a = createArchive(setup);
+      upsertArchive(a);
+      playView(a.id);
+    };
+  }
+
+  function archivesView(){
+    current.state = "ARCHIVES";
+    const list = loadArchives();
+    root.innerHTML = `
+      <div class="card">
+        <div class="h2">Archives (Reprendre)</div>
+        <div id="list"></div>
+        <div class="actions">
+          <button class="btn3" id="back">Retour</button>
+          <button class="btn3" id="wipe">Tout effacer</button>
+        </div>
+      </div>
+    `;
+    const listDiv = document.getElementById("list");
+    if(list.length === 0){
+      listDiv.innerHTML = `<div class="small">Aucune archive. Crée une nouvelle civilisation.</div>`;
+    }else{
+      listDiv.innerHTML = list.map(a => `
+        <div class="listItem">
+          <div class="listTitle">${a.title}</div>
+          <div class="listMeta">Tour ${a.turn} — ${a.epoch} — ${a.government} — ${a.difficulty}</div>
+          <div class="actions">
+            <button class="btn2" data-resume="${a.id}">Reprendre</button>
+            <button class="btn3" data-del="${a.id}">Supprimer</button>
+          </div>
+        </div>
+      `).join("");
+      listDiv.querySelectorAll("[data-resume]").forEach(b=>{
+        b.onclick = () => playView(b.getAttribute("data-resume"));
+      });
+      listDiv.querySelectorAll("[data-del]").forEach(b=>{
+        b.onclick = () => {
+          const id = b.getAttribute("data-del");
+          removeArchive(id);
+          archivesView();
+        };
+      });
+    }
+
+    document.getElementById("back").onclick = homeView;
+    document.getElementById("wipe").onclick = () => {
+      if(confirm("Effacer toutes les archives ?")) saveArchives([]), archivesView();
+    };
+  }
+
+  function playView(id){
+    current.state = "PLAYING";
+    current.currentId = id;
+    const a = getArchive(id);
+    if(!a){ homeView(); return; }
+
+    const lastChron = a.chronicle[a.chronicle.length - 1];
+    const report = a.reports[a.reports.length - 1];
+    const actions = generateActions(a);
+
+    root.innerHTML = `
+      <div class="card">
+        <div class="h2">${a.title} — Tour ${a.turn}</div>
+        <div class="small">${a.epoch} • ${a.world} • ${a.government} • ${a.difficulty} • Phase: ${a.phase}</div>
+
+        <div class="hr"></div>
+
+        <div class="small"><b>Chronique</b></div>
+        <div style="margin-top:6px;">
+          ${(lastChron?.lines || []).map(l => `<div>${escapeHtml(l).replace(/\*\*(.*?)\*\*/g,"<b>$1</b>")}</div>`).join("")}
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="small"><b>Rapport</b></div>
+        <div style="margin-top:6px;">
+          ${(report?.lines || []).map(l => `<div>${escapeHtml(l)}</div>`).join("")}
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="small"><b>Actions proposées</b> (3–6) + <b>action libre</b></div>
+        <div style="margin-top:8px;" id="actions"></div>
+
+        <div class="hr"></div>
+
+        <div class="actions">
+          <button class="btn3" id="toArchives">Archives</button>
+          <button class="btn3" id="home">Accueil</button>
+        </div>
+      </div>
+    `;
+
+    const actDiv = document.getElementById("actions");
+    actDiv.innerHTML = actions.map(x => `
+      <div class="listItem">
+        <div class="listTitle">${x.title}</div>
+        <div class="listMeta">${x.desc}</div>
+        <button class="btn2" data-act="${x.id}">Choisir</button>
+      </div>
+    `).join("") + `
+      <div class="listItem">
+        <div class="listTitle">Action libre</div>
+        <div class="listMeta">Écris ton action. Légèrement plus risquée, mais jamais punitive.</div>
+        <textarea id="customText" placeholder="Ex : envoyer des éclaireurs très loin, organiser une réforme, préparer un rite..."></textarea>
+        <button class="btn2" id="customBtn">Soumettre</button>
+      </div>
+    `;
+
+    actDiv.querySelectorAll("[data-act]").forEach(b=>{
+      b.onclick = () => {
+        const actId = b.getAttribute("data-act");
+        const act = actions.find(x => x.id === actId);
+        const updated = applyAction(a, { kind:"PROPOSED", id: act.id, title: act.title });
+        upsertArchive(updated);
+        playView(updated.id);
+      };
+    });
+
+    document.getElementById("customBtn").onclick = () => {
+      const text = (document.getElementById("customText").value || "").trim();
+      if(!text){ alert("Écris une action."); return; }
+      const updated = applyAction(a, { kind:"CUSTOM", text });
+      upsertArchive(updated);
+      playView(updated.id);
+    };
+
+    document.getElementById("toArchives").onclick = archivesView;
+    document.getElementById("home").onclick = homeView;
+  }
+
+  function escapeHtml(s){
+    return (s||"").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  // start
+  homeView();
+})();
+</script>
+</body>
+</html>
